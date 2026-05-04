@@ -1,0 +1,22 @@
+[
+  {
+    "name": "Alex",
+    "server": "Survival",
+    "note": "Baue an der Nether-Base"
+  },
+  {
+    "name": "Maja",
+    "server": "Creative",
+    "note": "Malen für neue Lobby"
+  },
+  {
+    "name": "Lukas",
+    "server": "Minigames",
+    "note": "Prüft Redstone-Fallen"
+  },
+  {
+    "name": "Sara",
+    "server": "Roleplay",
+    "note": "NPC-Story planen"
+  }
+]

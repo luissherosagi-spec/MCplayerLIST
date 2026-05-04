@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MCplayerLIST</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header>
+    <h1>MCplayerLIST</h1>
+    <p>Ein einfacher GitHub Pages-Player-Katalog.</p>
+  </header>
+
+  <section class="controls">
+    <div class="search-box">
+      <label for="search">Suche Spieler:</label>
+      <input id="search" type="search" placeholder="Name eingeben..." />
+    </div>
+    <div class="add-player-box">
+      <h2>Spieler eintragen</h2>
+      <form id="player-form">
+        <div class="form-row">
+          <label for="player-name">Name</label>
+          <input id="player-name" name="name" type="text" placeholder="Minecraft-Name" required />
+        </div>
+        <div class="form-row">
+          <label for="player-server">Server</label>
+          <input id="player-server" name="server" type="text" placeholder="Server-Name" required />
+        </div>
+        <div class="form-row">
+          <label for="player-note">Notiz</label>
+          <textarea id="player-note" name="note" placeholder="Kurze Notiz zum Spieler"></textarea>
+        </div>
+        <button type="submit">Hinzufügen</button>
+      </form>
+      <div id="notification" class="notification hidden"></div>
+      <p class="hint">Neuer Spieler wird lokal im Browser gespeichert.</p>
+    </div>
+  </section>
+
+  <section>
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Server</th>
+          <th>Notiz</th>
+        </tr>
+      </thead>
+      <tbody id="player-table"></tbody>
+    </table>
+  </section>
+
+  <section class="details-section hidden" id="details-section">
+    <div class="details-box">
+      <h2>Spieler bearbeiten</h2>
+      <form id="details-form">
+        <div class="form-row">
+          <label for="detail-name">Name</label>
+          <input id="detail-name" name="name" type="text" required />
+        </div>
+        <div class="form-row">
+          <label for="detail-server">Server</label>
+          <input id="detail-server" name="server" type="text" required />
+        </div>
+        <div class="form-row">
+          <label for="detail-note">Notiz</label>
+          <textarea id="detail-note" name="note"></textarea>
+        </div>
+        <div class="button-row">
+          <button type="submit">Speichern</button>
+          <button type="button" id="cancel-edit">Abbrechen</button>
+          <button type="button" id="delete-player">Löschen</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <footer>
+    <p>Die Daten kommen aus einer statischen JSON-Datei und dem lokalen Speicher im Browser.</p>
+  </footer>
+
+  <script>
+    const tableBody = document.getElementById('player-table');
+    const searchInput = document.getElementById('search');
+    const playerForm = document.getElementById('player-form');
+    const detailsSection = document.getElementById('details-section');
+    const detailsForm = document.getElementById('details-form');
+    const deleteButton = document.getElementById('delete-player');
+    const cancelButton = document.getElementById('cancel-edit');
+    const STORAGE_KEY = 'mcplayerlist.savedPlayers';
+    let players = [];
+    let selectedPlayerId = null;
+
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    }
+
+    function getSavedPlayers() {
+      try {
+        const stored = localStorage.getItem(STORAGE_KEY);
+        return stored ? JSON.parse(stored) : [];
+      } catch (error) {
+        console.error('Fehler beim Lesen des lokalen Speichers', error);
+        return [];
+      }
+    }
+
+    function removePlayersByName(name) {
+      const normalized = name.trim().toLowerCase();
+      const savedPlayers = getSavedPlayers();
+      const filtered = savedPlayers.filter(player => player.name.trim().toLowerCase() !== normalized);
+      if (filtered.length !== savedPlayers.length) {
+        savePlayers(filtered);
+      }
+      return filtered;
+    }
+
+    function savePlayers(newPlayers) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(newPlayers));
+      } catch (error) {
+        console.error('Fehler beim Speichern im lokalen Speicher', error);
+      }
+    }
+
+    async function loadPlayers() {
+      try {
+        const storedPlayers = removePlayersByName('swingluis');
+        if (storedPlayers.length) {
+          players = storedPlayers;
+          return players;
+        }
+
+        const response = await fetch('data.json');
+        const defaultPlayers = await response.json();
+        players = defaultPlayers.map(player => ({
+          id: generateId(),
+          ...player
+        }));
+        return players;
+      } catch (error) {
+        tableBody.innerHTML = '<tr><td colspan="3">Fehler beim Laden der Daten.</td></tr>';
+        console.error(error);
+        return [];
+      }
+    }
+
+    function renderPlayers(playerList) {
+      if (playerList.length === 0) {
+        tableBody.innerHTML = '<tr><td colspan="3">Keine Spieler gefunden.</td></tr>';
+        return;
+      }
+
+      tableBody.innerHTML = playerList
+        .map(player => `
+          <tr class="player-row" data-id="${player.id}">
+            <td>${player.name}</td>
+            <td>${player.server}</td>
+            <td class="note-cell">${player.note ? player.note : ''}</td>
+          </tr>
+        `)
+        .join('');
+
+      document.querySelectorAll('.player-row').forEach(row => {
+        row.addEventListener('click', () => {
+          const id = row.dataset.id;
+          const player = players.find(item => item.id === id);
+          if (player) {
+            selectPlayer(player);
+          }
+        });
+      });
+    }
+
+    const notification = document.getElementById('notification');
+
+    function showNotification(message) {
+      notification.textContent = message;
+      notification.classList.remove('hidden');
+      notification.classList.add('visible');
+      setTimeout(() => {
+        notification.classList.remove('visible');
+        notification.classList.add('hidden');
+      }, 2800);
+    }
+
+    function selectPlayer(player) {
+      selectedPlayerId = player.id;
+      detailsSection.classList.remove('hidden');
+      detailsSection.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      detailsForm.querySelector('#detail-name').value = player.name;
+      detailsForm.querySelector('#detail-server').value = player.server;
+      detailsForm.querySelector('#detail-note').value = player.note || '';
+      document.querySelectorAll('.player-row').forEach(row => {
+        row.classList.toggle('selected', row.dataset.id === player.id);
+      });
+    }
+
+    function updateStoredPlayer(updatedPlayer) {
+      players = players.map(player => (player.id === updatedPlayer.id ? updatedPlayer : player));
+      savePlayers(players);
+    }
+
+    function closeDetails() {
+      selectedPlayerId = null;
+      detailsSection.classList.add('hidden');
+      document.querySelectorAll('.player-row').forEach(row => row.classList.remove('selected'));
+    }
+
+    function deleteSelectedPlayer() {
+      if (!selectedPlayerId) return;
+      players = players.filter(player => player.id !== selectedPlayerId);
+      savePlayers(players);
+      closeDetails();
+      renderPlayers(players);
+      showNotification('Spieler wurde gelöscht.');
+    }
+
+    function filterPlayers(playerList, query) {
+      const normalized = query.trim().toLowerCase();
+      if (!normalized) return playerList;
+      return playerList.filter(player =>
+        player.name.toLowerCase().includes(normalized) ||
+        player.server.toLowerCase().includes(normalized) ||
+        (player.note || '').toLowerCase().includes(normalized)
+      );
+    }
+
+    function handleFormSubmit(event) {
+      event.preventDefault();
+      const formData = new FormData(playerForm);
+      const newPlayer = {
+        id: generateId(),
+        name: formData.get('name').trim(),
+        server: formData.get('server').trim(),
+        note: formData.get('note').trim()
+      };
+
+      if (!newPlayer.name) {
+        alert('Bitte einen Spielernamen eingeben.');
+        return;
+      }
+
+      players = [newPlayer, ...players];
+      savePlayers(players);
+      renderPlayers(filterPlayers(players, searchInput.value));
+      playerForm.reset();
+      showNotification(`Spieler ${newPlayer.name} wurde hinzugefügt!`);
+    }
+
+    function handleDetailsSubmit(event) {
+      event.preventDefault();
+      if (!selectedPlayerId) return;
+      const formData = new FormData(detailsForm);
+      const updatedPlayer = {
+        id: selectedPlayerId,
+        name: formData.get('name').trim(),
+        server: formData.get('server').trim(),
+        note: formData.get('note').trim()
+      };
+      updateStoredPlayer(updatedPlayer);
+      renderPlayers(players);
+      selectPlayer(updatedPlayer);
+      showNotification(`Spieler ${updatedPlayer.name} wurde gespeichert!`);
+    }
+
+    async function init() {
+      await loadPlayers();
+      renderPlayers(players);
+
+      searchInput.addEventListener('input', event => {
+        const filtered = filterPlayers(players, event.target.value);
+        renderPlayers(filtered);
+      });
+
+      playerForm.addEventListener('submit', handleFormSubmit);
+      detailsForm.addEventListener('submit', handleDetailsSubmit);
+      deleteButton.addEventListener('click', deleteSelectedPlayer);
+      cancelButton.addEventListener('click', closeDetails);
+    }
+
+    init();
+  </script>
+</body>
+</html>
